@@ -9,7 +9,7 @@ Collection of DevContainer features for Google Cloud and AI tools.
 | [gcloud-cli](./src/gcloud-cli) | Google Cloud CLI (gcloud) and related tools | [README](./src/gcloud-cli/README.md) |
 | [gemini-cli](./src/gemini-cli) | Google Gemini CLI with Node.js and nvm | [README](./src/gemini-cli/README.md) |
 | [codex](./src/codex) | OpenAI Codex with Node.js and nvm | [README](./src/codex/README.md) |
-| [t3-code](./src/t3-code) | T3 Code server, linked to the host's T3 Code without publishing a port | [README](./src/t3-code/README.md) |
+| [t3-code](./src/t3-code) | Open the dev container from the T3 Code desktop app over SSH, without publishing a port | [README](./src/t3-code/README.md) |
 
 ## Usage
 

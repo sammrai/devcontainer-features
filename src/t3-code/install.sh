@@ -22,15 +22,15 @@ for candidate in "$(command -v node 2>/dev/null || true)" /usr/local/share/nvm/c
     fi
 done
 
-need_pkgs=()
+# openssh-server: the desktop app reaches the container over SSH (sshd runs only per connection).
+# libatomic1: the t3 runtime fails to start without it on slim images.
+need_pkgs=(openssh-server libatomic1)
 command -v curl >/dev/null || need_pkgs+=(curl ca-certificates)
 [ -n "$NODE_BIN" ] || command -v xz >/dev/null || need_pkgs+=(xz-utils)
-if [ ${#need_pkgs[@]} -gt 0 ]; then
-    export DEBIAN_FRONTEND=noninteractive
-    apt-get update
-    apt-get install -y --no-install-recommends "${need_pkgs[@]}"
-    rm -rf /var/lib/apt/lists/*
-fi
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y --no-install-recommends "${need_pkgs[@]}"
+rm -rf /var/lib/apt/lists/*
 
 if [ -z "$NODE_BIN" ]; then
     case "$(uname -m)" in
@@ -61,7 +61,33 @@ WRAPPER
 chmod 755 /usr/local/bin/t3
 
 install -m 755 "$(dirname "$0")/start.sh" "$LIB/start.sh"
-echo "$NODE_BIN" > "$LIB/node-bin"
+
+# SSH server for `docker exec -i <container> /usr/local/share/t3-code/sshd -i`.
+# It never listens on a port. Reaching it already takes docker on the host, so the
+# remote user signs in without a password or key.
+ssh-keygen -A
+cat > "$LIB/sshd_config" <<'SSHD'
+HostKey /etc/ssh/ssh_host_ed25519_key
+HostKey /etc/ssh/ssh_host_rsa_key
+HostKey /etc/ssh/ssh_host_ecdsa_key
+UsePAM no
+PermitRootLogin no
+PasswordAuthentication yes
+PermitEmptyPasswords yes
+KbdInteractiveAuthentication no
+AllowTcpForwarding yes
+PrintMotd no
+Subsystem sftp internal-sftp
+SSHD
+cat > "$LIB/sshd" <<'WRAPPER'
+#!/bin/sh
+mkdir -p /run/sshd
+exec /usr/sbin/sshd -f /usr/local/share/t3-code/sshd_config "$@"
+WRAPPER
+chmod 755 "$LIB/sshd"
+if [ -n "${_REMOTE_USER:-}" ] && [ "${_REMOTE_USER}" != "root" ] && id "${_REMOTE_USER}" >/dev/null 2>&1; then
+    passwd -d "${_REMOTE_USER}" >/dev/null
+fi
 
 if [ -n "${_REMOTE_USER:-}" ] && [ "${_REMOTE_USER}" != "root" ] && id "${_REMOTE_USER}" >/dev/null 2>&1; then
     chown -R "${_REMOTE_USER}:" "$LIB/t3"
