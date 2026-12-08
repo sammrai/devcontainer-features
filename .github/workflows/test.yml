@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        feature: [gcloud-cli, gemini-cli, codex]
+        feature: [gcloud-cli, gemini-cli, codex, t3-code]
         base-image:
           - mcr.microsoft.com/devcontainers/python:3.11-bullseye
           - mcr.microsoft.com/devcontainers/python:3.12-bookworm
@@ -27,8 +27,8 @@ jobs:
             -f - . <<'EOF'
           ARG BASE_IMAGE
           FROM ${BASE_IMAGE}
-          COPY src/${{ matrix.feature }}/install.sh /tmp/install.sh
-          RUN chmod +x /tmp/install.sh && /tmp/install.sh
+          COPY src/${{ matrix.feature }}/ /tmp/feature/
+          RUN chmod +x /tmp/feature/*.sh && /tmp/feature/install.sh
           EOF
 
   release:

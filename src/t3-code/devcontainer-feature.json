@@ -1,0 +1,22 @@
+{
+  "id": "t3-code",
+  "version": "1.0.0",
+  "name": "T3 Code server",
+  "description": "Installs T3 Code and runs its server on container start, so a T3 Code on the host can link this container as an environment",
+  "documentationURL": "https://github.com/sammrai/devcontainer-features/tree/main/src/t3-code",
+  "options": {
+    "version": {
+      "type": "string",
+      "default": "latest",
+      "description": "Version of the t3 npm package to install"
+    }
+  },
+  "containerEnv": {
+    "T3CODE_FEATURE_PORT": "3773"
+  },
+  "postStartCommand": "/usr/local/share/t3-code/start.sh",
+  "installsAfter": [
+    "ghcr.io/devcontainers/features/common-utils",
+    "ghcr.io/devcontainers/features/node"
+  ]
+}
