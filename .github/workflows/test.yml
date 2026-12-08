@@ -14,7 +14,7 @@ jobs:
       matrix:
         feature: [gcloud-cli, gemini-cli, codex, t3-code]
         base-image:
-          - mcr.microsoft.com/devcontainers/python:3.11-bullseye
+          - mcr.microsoft.com/devcontainers/python:3.11-bookworm
           - mcr.microsoft.com/devcontainers/python:3.12-bookworm
 
     steps:
@@ -27,8 +27,6 @@ jobs:
             -f - . <<'EOF'
           ARG BASE_IMAGE
           FROM ${BASE_IMAGE}
-          # The bullseye images ship a yarn apt source whose signing key has expired, which breaks apt-get update
-          RUN rm -f /etc/apt/sources.list.d/yarn.list
           COPY src/${{ matrix.feature }}/ /tmp/feature/
           RUN chmod +x /tmp/feature/*.sh && /tmp/feature/install.sh
           EOF
