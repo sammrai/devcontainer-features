@@ -36,6 +36,22 @@ Follow https://raw.githubusercontent.com/sammrai/devcontainer-features/main/src/
 |--------|---------|-------------|
 | `version` | `latest` | Version of the `t3` npm package |
 
+## Why SSH: a workaround
+
+T3 Code has no dev container support of its own, and this feature works around that with the desktop app's SSH environments. The direct way would be for the host's T3 Code to link the container's server as a linked environment, but T3 Code links over plain http only to loopback or Tailscale addresses, so it refuses a container's Docker address (`http://172.17.0.x:3773 is plain http, which would send the link's credentials unencrypted`). Getting around that needs a published port, a process on the host, T3 Connect or Tailscale, all of which this feature avoids.
+
+Related upstream issues:
+
+- [pingdotgg/t3code#26840](https://github.com/pingdotgg/t3code/issues/26840) (open): linked environments refuse plain http on a local network.
+- [pingdotgg/t3code#29709](https://github.com/pingdotgg/t3code/pull/29709) (open PR): allow linking over plain http on a private network. Once merged, the host's T3 Code could link a container directly, without SSH, though the container's address changes with each rebuild.
+- [pingdotgg/t3code#26450](https://github.com/pingdotgg/t3code/issues/26450) (open): linked environments pick a Tailscale IP that the same check rejects.
+- [pingdotgg/t3code#2310](https://github.com/pingdotgg/t3code/issues/2310): request for dev container integration, closed without a dev container feature in T3 Code.
+- [pingdotgg/t3code#27270](https://github.com/pingdotgg/t3code/issues/27270): another user reaching a dev container the same way (`ProxyCommand` → `docker exec` → `sshd -i`).
+
+Docker's own T3 Code integration for Docker Sandboxes also uses an SSH environment ([docs](https://docs.docker.com/ai/sandboxes/integrations/t3-code/)).
+
+Revisit this feature when T3 Code gains dev container support or #29709 is merged.
+
 ## Requirements
 
 - Key-based SSH from the T3 Code machine to the Docker host, and `docker` usable there without sudo.
