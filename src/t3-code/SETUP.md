@@ -73,6 +73,6 @@ If it fails:
 
 Tell the user to add an SSH environment in the T3 Code desktop app with the host `<folder>.dc`, then add a project in that environment with the folder `/workspaces/<folder>` (or the container's workspace folder if it was changed). The first connection starts the T3 Code server in the container over the SSH tunnel.
 
-If the app answers that the address belongs to an environment it has already saved (`That address belongs to the saved <name>; add it as a route from that environment's settings instead`), the container's T3 Code was added before by another way, such as a published port. Its data is the same, so tell the user to open that saved environment's settings, add `<folder>.dc` as an SSH route there, and remove routes that no longer work.
+If the app answers that the address belongs to an environment it has already saved (in Japanese: `そのアドレスは保存済みの <name> を名乗っています。代わりにその環境の設定からルートとして追加してください。`), the container's T3 Code was added before by another way, such as a published port. Its data is the same, so tell the user to open that saved environment's settings, add `<folder>.dc` as an SSH route there, and remove routes that no longer work.
 
 Threads and projects are stored in the workspace's `.t3` folder, so they survive a rebuild. Suggest adding `.t3/` to the project's `.gitignore` if it is not there.
