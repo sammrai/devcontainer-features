@@ -65,13 +65,20 @@ install -m 755 "$(dirname "$0")/start.sh" "$LIB/start.sh"
 # SSH server for `docker exec -i <container> /usr/local/share/t3-code/sshd -i`.
 # It never listens on a port. Reaching it already takes docker on the host, so the
 # remote user signs in without a password or key.
+# The session's environment comes from ~/.ssh/environment, which start.sh writes from
+# the dev container's own environment (containerEnv, remoteEnv).
+ssh_user="${_REMOTE_USER:-}"
+id "$ssh_user" >/dev/null 2>&1 || ssh_user=""
+permit_root=no
+[ "$ssh_user" = root ] && permit_root=yes
 ssh-keygen -A
-cat > "$LIB/sshd_config" <<'SSHD'
+cat > "$LIB/sshd_config" <<SSHD
 HostKey /etc/ssh/ssh_host_ed25519_key
 HostKey /etc/ssh/ssh_host_rsa_key
 HostKey /etc/ssh/ssh_host_ecdsa_key
 UsePAM no
-PermitRootLogin no
+PermitRootLogin $permit_root
+PermitUserEnvironment yes
 PasswordAuthentication yes
 PermitEmptyPasswords yes
 KbdInteractiveAuthentication no
@@ -85,12 +92,9 @@ mkdir -p /run/sshd
 exec /usr/sbin/sshd -f /usr/local/share/t3-code/sshd_config "$@"
 WRAPPER
 chmod 755 "$LIB/sshd"
-if [ -n "${_REMOTE_USER:-}" ] && [ "${_REMOTE_USER}" != "root" ] && id "${_REMOTE_USER}" >/dev/null 2>&1; then
-    passwd -d "${_REMOTE_USER}" >/dev/null
-fi
-
-if [ -n "${_REMOTE_USER:-}" ] && [ "${_REMOTE_USER}" != "root" ] && id "${_REMOTE_USER}" >/dev/null 2>&1; then
-    chown -R "${_REMOTE_USER}:" "$LIB/t3"
+if [ -n "$ssh_user" ]; then
+    passwd -d "$ssh_user" >/dev/null
+    [ "$ssh_user" = root ] || chown -R "$ssh_user:" "$LIB/t3"
 fi
 
 test -x "$LIB/t3/bin/t3"

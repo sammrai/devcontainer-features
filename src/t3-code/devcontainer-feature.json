@@ -1,6 +1,6 @@
 {
   "id": "t3-code",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "name": "T3 Code server",
   "description": "Installs T3 Code and an on-demand SSH server, so the T3 Code desktop app can add this container as an SSH environment through the host (ssh host + docker exec), without publishing a port",
   "documentationURL": "https://github.com/sammrai/devcontainer-features/tree/main/src/t3-code",
