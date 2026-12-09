@@ -29,7 +29,19 @@ command -v curl >/dev/null || need_pkgs+=(curl ca-certificates)
 [ -n "$NODE_BIN" ] || command -v xz >/dev/null || need_pkgs+=(xz-utils)
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y --no-install-recommends "${need_pkgs[@]}"
+# Base images built long before the current apt index can have an older or
+# half-installed openssh-client, so openssh-server's exact-version dependency
+# fails. Repair, then let apt move the client along with the server, and only
+# if that is not enough, upgrade the image's packages.
+if ! apt-get install -y --no-install-recommends "${need_pkgs[@]}"; then
+    echo "Retrying: repairing packages and installing openssh-client with openssh-server..."
+    apt-get install -y --fix-broken
+    if ! apt-get install -y --no-install-recommends "${need_pkgs[@]}" openssh-client; then
+        echo "Retrying: upgrading the image's packages to match the apt index..."
+        apt-get upgrade -y
+        apt-get install -y --no-install-recommends "${need_pkgs[@]}" openssh-client
+    fi
+fi
 rm -rf /var/lib/apt/lists/*
 
 if [ -z "$NODE_BIN" ]; then
