@@ -27,7 +27,7 @@ Follow https://raw.githubusercontent.com/sammrai/devcontainer-features/main/src/
 ## What the feature installs
 
 - The `t3` command (Node.js 20.11 or newer from the container, otherwise a private Node.js 22 kept off the `PATH`).
-- An SSH server that never listens on a port. It runs only for a connection, started by `docker exec`. The remote user (also `root`) signs in without a password or key, because reaching it already takes docker on the host.
+- An SSH server that never listens on a port. It runs only for a connection, started by `docker exec`. It takes the login name `t3-code` for the remote user, whatever that is called (also `root`), and signs in without a password or key, because reaching it already takes docker on the host.
 - The dev container's environment (`containerEnv`, `remoteEnv`) in SSH sessions, written to `~/.ssh/environment` at each container start. With proxy variables set, it adds `NODE_USE_ENV_PROXY=1` and puts `localhost,127.0.0.1,::1` in `no_proxy`, so T3 Code uses the proxy for downloads but not for its own local connection.
 - `~/.t3` pointing at `<workspace>/.t3`, so T3 Code's threads and projects survive a rebuild. Add `.t3/` to `.gitignore`.
 

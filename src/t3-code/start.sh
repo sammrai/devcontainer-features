@@ -36,9 +36,12 @@ if [ -n "$pw_home" ] && [ -w "$pw_home" ]; then
     tmp="$pw_home/.ssh/environment.t3-code.$$"
     {
         echo "# Written by the t3-code dev container feature at container start."
+        # The SSH login name is t3-code; keep the session's names those of this user.
+        echo "USER=$(id -un)"
+        echo "LOGNAME=$(id -un)"
         while IFS= read -r -d '' kv; do
             case "${kv%%=*}" in
-                PWD|OLDPWD|SHLVL|_|TERM|COLORTERM|TERM_PROGRAM*|HOSTNAME|USER|LOGNAME|SHELL|MAIL) continue ;;
+                PWD|OLDPWD|SHLVL|_|TERM|COLORTERM|TERM_PROGRAM*|HOSTNAME|MAIL|USER|LOGNAME) continue ;;
                 SSH_*|VSCODE_*|REMOTE_CONTAINERS*|BROWSER|GIT_ASKPASS|DISPLAY|WAYLAND_DISPLAY|XDG_RUNTIME_DIR) continue ;;
             esac
             case "$kv" in *$'\n'*) continue ;; esac

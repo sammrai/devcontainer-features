@@ -86,13 +86,32 @@ AllowTcpForwarding yes
 PrintMotd no
 Subsystem sftp internal-sftp
 SSHD
+# Started as root by `docker exec`. Before sshd, it keeps the login name `t3-code`
+# pointing at the remote user (same uid, gid, home and shell), so one SSH
+# configuration works for every container whatever its remote user is called. The
+# remote user's uid can change after this script (updateRemoteUserUID), so the
+# entry is checked on each connection.
 cat > "$LIB/sshd" <<'WRAPPER'
 #!/bin/sh
+LIB=/usr/local/share/t3-code
+u="$(cat "$LIB/remote-user" 2>/dev/null)"
+if [ -n "$u" ] && ent="$(getent passwd "$u")"; then
+    want="t3-code:x:$(echo "$ent" | cut -d: -f3-4):T3 Code:$(echo "$ent" | cut -d: -f6-7)"
+    if [ "$(grep '^t3-code:' /etc/passwd)" != "$want" ]; then
+        sed -i '/^t3-code:/d' /etc/passwd
+        echo "$want" >> /etc/passwd
+        if [ -f /etc/shadow ]; then
+            sed -i '/^t3-code:/d' /etc/shadow
+            echo "t3-code::::::::" >> /etc/shadow
+        fi
+    fi
+fi
 mkdir -p /run/sshd
-exec /usr/sbin/sshd -f /usr/local/share/t3-code/sshd_config "$@"
+exec /usr/sbin/sshd -f "$LIB/sshd_config" "$@"
 WRAPPER
 chmod 755 "$LIB/sshd"
 if [ -n "$ssh_user" ]; then
+    echo "$ssh_user" > "$LIB/remote-user"
     passwd -d "$ssh_user" >/dev/null
     [ "$ssh_user" = root ] || chown -R "$ssh_user:" "$LIB/t3"
 fi

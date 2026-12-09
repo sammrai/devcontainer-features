@@ -22,18 +22,18 @@ Work through the steps in order. Ask the user only for what you cannot find out 
 - List the dev containers on the host and which have this feature. A container with the feature has `/usr/local/share/t3-code/sshd`:
 
   ```sh
-  ssh <host> 's=/run/user/$(id -u)/docker.sock; [ -S $s ] && export DOCKER_HOST=${DOCKER_HOST:-unix://$s}; echo "home: $HOME"; for c in $(docker ps -q); do printf "%s %s %s " "$c" "$(docker inspect -f "{{index .Config.Labels \"devcontainer.local_folder\"}}" "$c")" "$(docker inspect -f "{{index .Config.Labels \"devcontainer.metadata\"}}" "$c" | grep -o "\"remoteUser\":\"[^\"]*\"" | tail -1)"; docker exec "$c" test -x /usr/local/share/t3-code/sshd && echo t3-code || echo -; done'
+  ssh <host> 's=/run/user/$(id -u)/docker.sock; [ -S $s ] && export DOCKER_HOST=${DOCKER_HOST:-unix://$s}; for c in $(docker ps -q); do printf "%s %s " "$c" "$(docker inspect -f "{{index .Config.Labels \"devcontainer.local_folder\"}}" "$c")"; docker exec "$c" test -x /usr/local/share/t3-code/sshd && echo t3-code || echo -; done'
   ```
 
-  Each line shows the container, its workspace folder on the host (for example `/home/me/myapp`), its remote user (usually `vscode`; `root` also works), and whether it has the feature. The last component of the folder (`myapp`) is `<folder>`. If the container you need shows `-`, the feature is not installed: the user must add `"ghcr.io/sammrai/devcontainer-features/t3-code:1": {}` to its `devcontainer.json` features and rebuild.
+  Each line shows the container, its workspace folder on the host (for example `/home/me/myapp`), and whether it has the feature. The last component of the folder (`myapp`) is `<folder>`. If the container you need shows `-`, the feature is not installed: the user must add `"ghcr.io/sammrai/devcontainer-features/t3-code:1": {}` to its `devcontainer.json` features and rebuild.
 
 ## 2. Choose the alias
 
-Each dev container is reached as `<folder>.dc`, for example `myapp.dc`. The folder name, not the container name, is used, because a rebuild gives the container a new name but keeps the folder. The name must match the folder exactly, including case.
+Each dev container is reached as `<folder>.dc`, for example `myapp.dc`. The folder name, not the container name, is used, because a rebuild gives the container a new name but keeps the folder. Matching is case-insensitive and takes the last component of the folder, wherever it is on the host. If two running containers have folders with the same last component, the first one wins; tell the user.
 
 ## 3. Add the SSH configuration
 
-Add this block to `~/.ssh/config` once; it covers every dev container whose workspace folder is directly in the host user's home folder. Keep the markers so the block can be found and updated later. If the block is already there, update it instead of adding a second one. Replace `<host>` and `<user>` (the remote user from step 1) and nothing else: `$HOME` and `$(id -u)` are worked out on the host at each connection, so the block keeps working when the host user or its id changes.
+Add this block to `~/.ssh/config` once; it covers every dev container with the feature on that host. Keep the markers so the block can be found and updated later. If the block is already there, update it instead of adding a second one. Replace `<host>` and nothing else: nothing in the block depends on a user name or id. `$(id -u)` is worked out on the host at each connection, and `t3-code` is a login name the feature keeps pointing at the container's remote user, whatever it is called (`vscode`, `node`, `root`, ...).
 
 Put the block **before any `Host *` block**: ssh uses the first value it finds for each option, so a `Host *` above it would override `User` and the other settings.
 
@@ -42,32 +42,30 @@ On macOS and Linux:
 ```
 # >>> t3-code dev containers >>>
 Host *.dc
-  User <user>
+  User t3-code
   StrictHostKeyChecking accept-new
   UserKnownHostsFile ~/.ssh/known_hosts_t3-code
-  ProxyCommand ssh -o ClearAllForwardings=yes <host> 'h=%n; s=/run/user/$(id -u)/docker.sock; [ -S $s ] && export DOCKER_HOST=${DOCKER_HOST:-unix://$s}; exec docker exec -i -u root $(docker ps -q -f label=devcontainer.local_folder=$HOME/${h%%.dc}) /usr/local/share/t3-code/sshd -i'
+  ProxyCommand ssh -o ClearAllForwardings=yes <host> 'h=%n; s=/run/user/$(id -u)/docker.sock; [ -S $s ] && export DOCKER_HOST=${DOCKER_HOST:-unix://$s}; c=$(docker ps --format {{.ID}}/{{.Labels}}/ | grep -i -m1 [/,]devcontainer.local_folder=[^,]*/${h%%.dc}[,/] | cut -d/ -f1); exec docker exec -i -u root $c /usr/local/share/t3-code/sshd -i'
 # <<< t3-code dev containers <<<
 ```
 
 On Windows, write the `ProxyCommand` line **without the single quotes**; everything else is the same:
 
 ```
-  ProxyCommand ssh -o ClearAllForwardings=yes <host> h=%n; s=/run/user/$(id -u)/docker.sock; [ -S $s ] && export DOCKER_HOST=${DOCKER_HOST:-unix://$s}; exec docker exec -i -u root $(docker ps -q -f label=devcontainer.local_folder=$HOME/${h%%.dc}) /usr/local/share/t3-code/sshd -i
+  ProxyCommand ssh -o ClearAllForwardings=yes <host> h=%n; s=/run/user/$(id -u)/docker.sock; [ -S $s ] && export DOCKER_HOST=${DOCKER_HOST:-unix://$s}; c=$(docker ps --format {{.ID}}/{{.Labels}}/ | grep -i -m1 [/,]devcontainer.local_folder=[^,]*/${h%%.dc}[,/] | cut -d/ -f1); exec docker exec -i -u root $c /usr/local/share/t3-code/sshd -i
 ```
 
 macOS and Linux run `ProxyCommand` through a local shell, so the quotes keep `$...` and `;` for the host's shell. Windows OpenSSH starts it without a shell and does not treat single quotes as quotes, so the line reaches the host as written. Do not add double quotes or backslashes to either line.
 
 Notes on the line:
-- `%n` is the alias as typed (`%h` would be lowercased), and `%%` is ssh's escape for a single `%`.
+- `%n` is the alias as typed, and `%%` is ssh's escape for a single `%`.
 - Rootless Docker is used when the host user has it (`/run/user/<uid>/docker.sock`), unless `DOCKER_HOST` is already set for non-interactive commands.
 - `-o ClearAllForwardings=yes` keeps `LocalForward` and similar settings of the host's own `Host` block from being set up on every connection, where they would clash.
 - A separate known-hosts file keeps the container host keys, which change on every rebuild, out of `~/.ssh/known_hosts`; `accept-new` records a new key, but a changed key for the same alias is still refused. After a rebuild, remove the alias from that file: `ssh-keygen -R <folder>.dc -f ~/.ssh/known_hosts_t3-code`.
 
-**Workspace folder elsewhere**: if the workspace folder is not directly in the host user's home folder, replace `$HOME` with its parent folder, for example `$HOME/src` or `/srv/projects`.
-
 **Same machine**: if the T3 Code desktop app runs on the Docker host itself (macOS or Linux), replace `ssh -o ClearAllForwardings=yes <host> '...'` with `sh -c '...'`, keeping the quoted command unchanged.
 
-**Several parent folders, remote users or Docker hosts**: use one block for each, with a different suffix (for example `*.dc` and `*.dc2`), and change both `.dc` in that block to match.
+**Several Docker hosts**: use one block for each host, with a different suffix (for example `*.dc` and `*.dc2`), and change both `.dc` in that block to match.
 
 ## 4. Check the connection
 
@@ -75,12 +73,12 @@ Notes on the line:
 ssh -o BatchMode=yes <folder>.dc 'id -un; command -v t3; readlink ~/.t3'
 ```
 
-Expect the remote user, `/usr/local/bin/t3`, and the workspace's `.t3` folder. No password or key is asked for: reaching `sshd` already takes docker on the host, so the container's remote user signs in without one.
+Expect the container's remote user (for example `vscode`), `/usr/local/bin/t3`, and the workspace's `.t3` folder. No password or key is asked for: reaching `sshd` already takes docker on the host, so the login signs in without one.
 
 If it fails:
-- `No such container: usr/local/share/t3-code/sshd` or `Connection closed`: no running container has the workspace folder `$HOME/<folder>` on the host. Check that the container is running, and the alias's spelling and case (see step 1).
+- `No such container: usr/local/share/t3-code/sshd` or `Connection closed`: no running container's workspace folder ends with `/<folder>`. Check that the container is running and the alias's spelling (see step 1).
 - `Host key verification failed`: the container was rebuilt; remove the old key as shown in step 3.
-- `Permission denied`: the container was built with an older version of the feature; rebuild it.
+- `Permission denied` or `Invalid user t3-code`: the container was built with an older version of the feature; rebuild it.
 
 The SSH session gets the dev container's environment (`containerEnv`, `remoteEnv` such as `HOME` and proxy settings) as of the container's last start. When proxy variables are set, the feature also sets `NODE_USE_ENV_PROXY=1` and adds `localhost,127.0.0.1,::1` to `no_proxy`, so T3 Code's downloads use the proxy and its own local connection does not. After changing `remoteEnv`, restart the container.
 
